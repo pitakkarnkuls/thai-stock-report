@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thai Stock Scanner</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#ffffff;--surface-1:#ffffff;--text-primary:#1a1a1a;--text-secondary:#5c5c5c;--line:#e3e3e0;--grid:#eeeeeb;
+  --series-1:#257de0;--series-2:#f47230;--series-7:#6a4ce2;
+  --good:#008a17;--critical:#d03b3c;--warn-bg:#fff4dc;--accent:#1f6fd1;
+  /* สีประจำระบบ */
+  --s1:#1f6fd1;--s1-bg:#eef5fd;
+  --s2:#6a4ce2;--s2-bg:#f3f0fd;
+  --s3:#00866e;--s3-bg:#eaf7f3;
+  --s4:#c2367a;--s4-bg:#fcedf4;
+  --s5:#d9601f;--s5-bg:#fdf1ea;
+  --sn:#7a6a00;--sn-bg:#fbf8e6;
+}
+*{box-sizing:border-box}
+body{margin:0;font:400 15px/1.6 "Sukhumvit Set","Noto Sans Thai","Sarabun",-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--text-primary);-webkit-font-smoothing:antialiased}
+main{max-width:1320px;margin:auto;padding:0 28px 64px}
+.mut{color:var(--text-secondary)}
+b,strong{font-weight:700}
+
+/* แถบบนสุด (ติดหน้าจอ) */
+.top{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 0 12px;margin-bottom:6px}
+.top h1{font-size:24px;font-weight:800;margin:0;margin-right:auto;letter-spacing:-.2px}
+.jump{display:flex;gap:6px;flex-wrap:wrap;width:100%;order:9}
+.jump a{font-size:13.5px;font-weight:600;text-decoration:none;padding:4px 12px;border-radius:999px;border:1.5px solid currentColor;background:#fff}
+.jump a b{font-weight:800;margin-left:4px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:#f6f6f4;border:1px solid var(--line);font-size:14px;font-weight:500}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--text-secondary)}
+.dot.live{background:var(--good)}
+button{font:inherit;font-weight:600;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--text-primary);padding:7px 14px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;padding:8px 18px}
+button:disabled{opacity:.55;cursor:default}
+
+/* เลือกรอบ */
+.nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0 4px}
+select{font:inherit;font-weight:600;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--text-primary)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+.seg button{border:0;border-radius:0;padding:7px 16px;background:none;font-weight:600}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--accent);color:#fff}
+#snapMeta{font-size:14px}
+.banner{margin:12px 0;padding:10px 14px;border-radius:8px;background:var(--warn-bg);font-size:14px;font-weight:500}
+
+/* กล่องสรุป */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:16px 0 8px}
+.tile{background:#fff;border:1px solid var(--line);border-top:5px solid var(--c,var(--line));border-radius:10px;padding:12px 16px 14px;text-decoration:none;color:inherit;display:block}
+.tile:hover{box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.tile .k{font-size:14px;font-weight:700;color:var(--c,var(--text-secondary))}
+.tile .v{font-size:36px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums;margin:2px 0}
+.tile .s{font-size:13px;color:var(--text-secondary);line-height:1.5}
+
+/* ส่วนของแต่ละระบบ */
+section.sys{margin-top:30px;border-radius:14px;background:var(--bgc);padding:18px 20px 20px;border:1px solid color-mix(in srgb,var(--c) 22%,transparent);scroll-margin-top:120px}
+.s1{--c:var(--s1);--bgc:var(--s1-bg)} .s2{--c:var(--s2);--bgc:var(--s2-bg)}
+.s3{--c:var(--s3);--bgc:var(--s3-bg)} .s4{--c:var(--s4);--bgc:var(--s4-bg)} .s5{--c:var(--s5);--bgc:var(--s5-bg)} .sn{--c:var(--sn);--bgc:var(--sn-bg)}
+.sys-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.badge{background:var(--c);color:#fff;font-weight:800;font-size:15px;padding:4px 12px;border-radius:8px;white-space:nowrap}
+.sys-head h2{font-size:21px;font-weight:800;margin:0;color:var(--text-primary)}
+.sys-head small{font-size:15px;font-weight:700;color:var(--c)}
+.rule{font-size:14px;color:#454545;margin:8px 0 6px;line-height:1.6}
+.group{margin:16px 0 4px}
+.group h4{font-size:17px;font-weight:800;margin:0 0 8px;color:var(--c)}
+.group h4 small{font-weight:600;color:var(--text-secondary);margin-left:6px;font-size:14px}
+.group h5{font-size:15px;margin:16px 0 8px;font-weight:700;color:var(--text-primary);display:flex;align-items:center;gap:8px}
+.group h5::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--c)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 4px}
+.chip{font-size:13.5px;font-weight:600;padding:3px 12px;border-radius:999px;border:1px solid var(--line);background:#fff}
+.chip b{color:var(--c);font-weight:800;margin-left:2px} .chip.zero{color:#9a9a9a;font-weight:500} .chip.zero b{color:#9a9a9a}
+
+/* การ์ดหุ้น */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(460px,1fr));gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-left:5px solid var(--c);border-radius:10px;padding:14px 18px 16px;position:relative;scroll-margin-top:130px}
+.card header{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.card h3{margin:0;font-size:22px;font-weight:800;letter-spacing:.2px}
+.card header .mut{font-size:14.5px;font-weight:500}
+.tag{font-size:12.5px;font-weight:700;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--text-secondary);background:#fff}
+.tag.set{border-color:var(--text-primary);color:var(--text-primary)}
+.tag.new{border-color:var(--good);color:var(--good)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--text-secondary);margin-top:6px}
+.legend i{display:inline-block;width:16px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.chartbox{position:relative}
+svg.chart{width:100%;height:auto;display:block;margin:6px 0 2px;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;white-space:nowrap;box-shadow:0 3px 12px rgba(0,0,0,.14);display:none;z-index:2;font-variant-numeric:tabular-nums}
+.ck{list-style:none;padding:0;margin:10px 0 0;font-size:14.5px}
+.ck li{padding:2px 0;font-weight:600}
+.ck .ic{display:inline-block;width:20px;font-weight:800}
+.ck .ok .ic{color:var(--good)} .ck .no .ic{color:var(--critical)}
+.ck .val{color:var(--text-secondary);font-weight:500}
+.extra{font-size:13.5px;color:#4a4a4a;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);line-height:1.6}
+.empty{background:#fff;border:1px dashed color-mix(in srgb,var(--c,#999) 45%,transparent);border-radius:10px;padding:18px;color:var(--text-secondary);text-align:center;font-weight:500}
+
+/* ตารางสรุป */
+.summary{margin-top:22px}
+.sum-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sum-head h2{font-size:21px;font-weight:800;margin:0;margin-right:auto}
+.sum-head h2 small{font-size:15px;font-weight:600;color:var(--text-secondary);margin-left:6px}
+.sum-hint{font-size:13.5px;margin:6px 0 10px}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.tablewrap table{border:0;border-radius:0}
+#sumTable th{cursor:pointer;user-select:none;white-space:nowrap;position:sticky;top:0}
+#sumTable th.sorted::after{content:" ▾";color:var(--accent)} #sumTable th.sorted.asc::after{content:" ▴"}
+#sumTable td{white-space:nowrap;vertical-align:middle}
+#sumTable a.sym{font-weight:800;font-size:16px;color:var(--text-primary);text-decoration:none;border-bottom:2px solid transparent}
+#sumTable a.sym:hover{border-bottom-color:var(--accent);color:var(--accent)}
+.sb{display:inline-block;font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:6px;color:#fff;background:var(--c);margin:1px 4px 1px 0}
+.sb.d1{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--c)}
+.pos{color:var(--good);font-weight:700} .neg{color:var(--critical);font-weight:700}
+.flash{animation:flash 1.6s ease-out}
+@keyframes flash{0%{box-shadow:0 0 0 4px var(--c)}100%{box-shadow:0 0 0 0 transparent}}
+
+/* ตาราง */
+table{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-variant-numeric:tabular-nums}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);font-size:14.5px}
+th{color:var(--text-secondary);font-weight:700;background:#fafaf8;font-size:13.5px}
+td b{font-size:15.5px}
+td.r,th.r{text-align:right}
+tbody tr:hover{background:#fafaf8}
+.tabs{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap;align-items:center}
+.tabs button.on{border-color:var(--c);color:var(--c);background:#fff;box-shadow:inset 0 0 0 1px var(--c)}
+.foot{margin-top:36px;font-size:13px;color:var(--text-secondary);line-height:1.7}
+
+/* จอเล็ก (มือถือ / แท็บเล็ตแนวตั้ง) */
+@media (max-width:760px){
+  main{padding:0 14px 48px}
+  body{font-size:15px}
+  .top{position:static;padding:10px 0}
+  .top h1{font-size:20px}
+  #next{display:none}
+  .cards{grid-template-columns:1fr}
+  section.sys{padding:14px 12px 16px;border-radius:12px}
+  .sys-head h2{font-size:18px}
+  .tile .v{font-size:30px}
+  .tiles{grid-template-columns:repeat(2,1fr)}
+  .card{padding:12px 12px 14px}
+  .card h3{font-size:20px}
+  th,td{padding:8px 8px;font-size:13.5px}
+}
+/* จอใหญ่ */
+@media (min-width:1500px){
+  main{max-width:1480px}
+  body{font-size:16px}
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>สแกนหุ้นไทย</h1>
+    <span class="pill"><span class="dot" id="phaseDot"></span><span id="phase">–</span> · <span id="clock">–</span></span>
+    <span class="pill mut" id="next">–</span>
+    <button class="primary" id="scanBtn">สแกนตอนนี้</button>
+    <nav class="jump" id="jump"></nav>
+  </div>
+
+  <div class="nav">
+    <select id="dateSel" aria-label="เลือกวันที่"></select>
+    <div class="seg" id="sessSeg">
+      <button data-s="morning">ปิดภาคเช้า</button>
+      <button data-s="close">ปิดตลาด</button>
+      <button data-s="manual">สแกนล่าสุด</button>
+    </div>
+    <span class="mut" id="snapMeta"></span>
+  </div>
+  <div id="banner"></div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <section class="summary" id="secS">
+    <div class="sum-head">
+      <h2>สรุปรายชื่อหุ้นที่ผ่านเงื่อนไข <small id="sumCount"></small></h2>
+      <span id="sumScope" class="seg"><button data-v="set100">SET100</button><button data-v="all" class="on">ทั้งตลาด SET + mai</button></span>
+    </div>
+    <p class="mut sum-hint">1 แถวต่อ 1 หุ้น · ช่อง "ระบบ" บอกว่าผ่านระบบไหน และอยู่วันที่เท่าไรนับจากวันที่เกิดสัญญาณ · คลิกหัวคอลัมน์เพื่อเรียง · คลิกชื่อหุ้นเพื่อเลื่อนไปดูกราฟด้านล่าง</p>
+    <div class="tablewrap"><table id="sumTable"></table></div>
+  </section>
+
+  <section class="sys s1" id="sec1">
+    <div class="sys-head"><span class="badge">ระบบ 1</span><h2>เบรค EMA200 · หุ้นเพิ่งเริ่มขาขึ้น</h2><small id="c1"></small></div>
+    <p class="rule" id="rule1"></p>
+    <div id="sys1"></div>
+  </section>
+
+  <section class="sys s2" id="sec2">
+    <div class="sys-head"><span class="badge">ระบบ 2</span><h2>เส้น MACD เพิ่งตัด 0 ขึ้น</h2><small id="c2"></small></div>
+    <p class="rule" id="rule2"></p>
+    <div id="sys2"></div>
+  </section>
+
+  <section class="sys s3" id="sec3">
+    <div class="sys-head"><span class="badge">ระบบ 3</span><h2>MACD เพิ่งเป็นบวก (ตัด Signal ขึ้น)</h2><small id="c3"></small></div>
+    <p class="rule" id="rule3"></p>
+    <div id="sys3"></div>
+  </section>
+
+  <section class="sys s4" id="sec4">
+    <div class="sys-head"><span class="badge">ระบบ 4</span><h2>เบรคกรอบราคาบนสุด 2 สัปดาห์</h2><small id="c4"></small></div>
+    <p class="rule" id="rule4"></p>
+    <div id="sys4"></div>
+  </section>
+
+  <section class="sys s5" id="sec5">
+    <div class="sys-head"><span class="badge">ระบบ 5</span><h2>หุ้นขาลงที่อาจกลับตัว</h2><small id="c5"></small></div>
+    <p class="rule" id="rule5"></p>
+    <div id="sys5"></div>
+  </section>
+
+  <section class="sys sn" id="secN">
+    <div class="sys-head"><span class="badge">จับตา</span><h2>หุ้นที่เกือบผ่าน</h2><small>ขาดอีก 1 เงื่อนไข</small></div>
+    <div class="tabs">
+      <span id="nearTabs" class="tabs" style="margin:0"></span>
+      <span id="nearScope" class="seg" style="margin-left:12px"><button data-v="set100" class="on">SET100</button><button data-v="all">ทั้งตลาด SET + mai</button></span>
+    </div>
+    <p class="rule" id="nearRule"></p>
+    <div id="near"></div>
+  </section>
+
+  <p class="foot">ข้อมูล Yahoo Finance (ล่าช้า ~15 นาที) · สแกนรอบ "ปิดภาคเช้า" ใช้ราคา ณ ช่วงพักเที่ยงเป็นแท่งรายวันของวันนั้น ผลอาจเปลี่ยนเมื่อปิดตลาด ·
+  ใช้เพื่อคัดกรองเบื้องต้นและการศึกษาเท่านั้น ไม่ใช่คำแนะนำการลงทุน</p>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const fmt = (v, d = 2) => v == null ? "–" : Number(v).toLocaleString("th-TH", {minimumFractionDigits: d, maximumFractionDigits: d});
+const sgn = (v, d = 1) => v == null ? "–" : (v > 0 ? "+" : "") + fmt(v, d);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+let snaps = [], current = null, latestSeen = null, nearKey = "breakout", nearScope = "set100", morningCache = {};
+
+/* ---------------- charts ---------------- */
+function scaler(vals, y0, h, pad = 0.06) {
+  const v = vals.filter(x => x != null);
+  let lo = Math.min(...v), hi = Math.max(...v);
+  const p = (hi - lo || 1) * pad; lo -= p; hi += p;
+  return {lo, hi, y: x => y0 + h - (x - lo) / (hi - lo) * h};
+}
+function pathOf(vals, X, Y) {
+  let d = "", pen = false;
+  vals.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + X(i).toFixed(1) + "," + Y(v).toFixed(1); pen = true; });
+  return d;
+}
+/* ราคา + เส้นค่าเฉลี่ย (รายวัน) */
+function priceChart(c, maLabel) {
+  const W = 520, H = 180, L = 4, R = 46, T = 10, B = 20, w = W - L - R, h = H - T - B, n = c.close.length;
+  const X = i => L + i / (n - 1) * w;
+  const S = scaler([...c.close, ...c.ma], T, h);
+  const ticks = [S.lo + (S.hi - S.lo) * .1, (S.lo + S.hi) / 2, S.hi - (S.hi - S.lo) * .1];
+  let g = ticks.map(t => `<line x1="${L}" x2="${L + w}" y1="${S.y(t)}" y2="${S.y(t)}" stroke="var(--grid)"/>
+     <text x="${L + w + 6}" y="${S.y(t) + 4}" font-size="11.5" fill="var(--text-secondary)">${fmt(t, t < 10 ? 2 : 1)}</text>`).join("");
+  const months = []; c.dates.forEach((d, i) => { if (i && d.slice(5, 7) !== c.dates[i - 1].slice(5, 7)) months.push(i); });
+  g += months.map(i => `<text x="${X(i)}" y="${H - 4}" font-size="11.5" fill="var(--text-secondary)" text-anchor="middle">${thMonth(c.dates[i])}</text>`).join("");
+  let mk = "";
+  if (c.mark != null && c.close[c.mark] != null)
+    mk = `<circle cx="${X(c.mark)}" cy="${S.y(c.close[c.mark])}" r="5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/>`;
+  const svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="กราฟราคาปิดรายวันและ ${maLabel}">
+    ${g}<path d="${pathOf(c.ma, X, S.y)}" fill="none" stroke="var(--series-2)" stroke-width="2" stroke-dasharray="5 3"/>
+    <path d="${pathOf(c.close, X, S.y)}" fill="none" stroke="var(--series-1)" stroke-width="2"/>${mk}
+    <line class="xh" y1="${T}" y2="${T + h}" stroke="var(--text-secondary)" stroke-width="1" visibility="hidden"/>
+    <rect x="${L}" y="${T}" width="${w}" height="${h}" fill="transparent" class="hit"/></svg>`;
+  return {html: `<div class="chartbox">${svg}<div class="tip"></div></div>
+    <div class="legend"><span><i style="background:var(--series-1)"></i>ราคาปิด</span><span><i style="background:var(--series-2)"></i>${maLabel}</span><span>รายวัน ${n} แท่ง</span></div>`,
+    hover: {n, X, L, w, rows: i => [thDate(c.dates[i]), ["ราคาปิด", fmt(c.close[i])], [maLabel, fmt(c.ma[i])]]}};
+}
+/* ระบบ 4: ราคา + EMA200 + กรอบราคา 10 วันก่อนหน้า (รายวัน) */
+function rangeChart(c) {
+  const W = 520, H = 190, L = 4, R = 46, T = 10, B = 20, w = W - L - R, h = H - T - B, n = c.close.length;
+  const X = i => L + i / (n - 1) * w;
+  const S = scaler([...c.close, ...c.ma.filter(v => v != null), c.box_high, c.box_low], T, h);
+  const ticks = [S.lo + (S.hi - S.lo) * .1, (S.lo + S.hi) / 2, S.hi - (S.hi - S.lo) * .1];
+  let g = ticks.map(t => `<line x1="${L}" x2="${L + w}" y1="${S.y(t)}" y2="${S.y(t)}" stroke="var(--grid)"/>
+     <text x="${L + w + 6}" y="${S.y(t) + 4}" font-size="11.5" fill="var(--text-secondary)">${fmt(t, t < 10 ? 2 : 1)}</text>`).join("");
+  const months = []; c.dates.forEach((d, i) => { if (i && d.slice(5, 7) !== c.dates[i - 1].slice(5, 7)) months.push(i); });
+  g += months.map(i => `<text x="${X(i)}" y="${H - 4}" font-size="11.5" fill="var(--text-secondary)" text-anchor="middle">${thMonth(c.dates[i])}</text>`).join("");
+  const bx0 = X(c.box_start), bx1 = X(n - 2), by = S.y(c.box_high), bh = S.y(c.box_low) - by;
+  const box = `<rect x="${bx0}" y="${by}" width="${bx1 - bx0}" height="${bh}" fill="var(--s4)" opacity=".10"/>
+    <line x1="${bx0}" x2="${X(n - 1)}" y1="${by}" y2="${by}" stroke="var(--s4)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  const mk = `<circle cx="${X(n - 1)}" cy="${S.y(c.close[n - 1])}" r="5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/>`;
+  const svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="กราฟราคาปิดรายวัน EMA200 และกรอบราคา 10 วันก่อนหน้า">
+    ${g}${box}<path d="${pathOf(c.ma, X, S.y)}" fill="none" stroke="var(--series-2)" stroke-width="2" stroke-dasharray="5 3"/>
+    <path d="${pathOf(c.close, X, S.y)}" fill="none" stroke="var(--series-1)" stroke-width="2"/>${mk}
+    <line class="xh" y1="${T}" y2="${T + h}" stroke="var(--text-secondary)" stroke-width="1" visibility="hidden"/>
+    <rect x="${L}" y="${T}" width="${w}" height="${h}" fill="transparent" class="hit"/></svg>`;
+  return {html: `<div class="chartbox">${svg}<div class="tip"></div></div>
+    <div class="legend"><span><i style="background:var(--series-1)"></i>ราคาปิด</span><span><i style="background:var(--series-2)"></i>EMA200</span><span><i style="background:var(--s4);opacity:.5"></i>กรอบราคา 10 วันก่อนหน้า</span><span>รายวัน ${n} แท่ง</span></div>`,
+    hover: {n, X, L, w, rows: i => [thDate(c.dates[i]), ["ราคาปิด", fmt(c.close[i])], ["High", fmt(c.high[i])], ["EMA200", fmt(c.ma[i])]]}};
+}
+/* 60 นาที: ราคา + RSI พร้อมเส้น divergence */
+function hourlyChart(hd) {
+  const W = 520, H = 250, L = 4, R = 46, w = W - L - R, n = hd.close.length;
+  const pT = 10, pH = 130, rT = 160, rH = 70;
+  const X = i => L + i / (n - 1) * w;
+  const S = scaler([...hd.low, ...hd.high], pT, pH, .04);
+  const RY = v => rT + rH - v / 100 * rH;
+  const {p1, p2} = hd;
+  let days = ""; for (let i = 1; i < n; i++) if (hd.times[i].slice(0, 5) !== hd.times[i - 1].slice(0, 5))
+    days += `<line x1="${X(i)}" x2="${X(i)}" y1="${pT}" y2="${rT + rH}" stroke="var(--grid)"/>`;
+  const svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="กราฟ 60 นาที ราคาและ RSI แสดง bullish divergence">${days}
+    <text x="${L + w + 6}" y="${S.y(S.hi) + 12}" font-size="11.5" fill="var(--text-secondary)">${fmt(S.hi - (S.hi - S.lo) * .04)}</text>
+    <text x="${L + w + 6}" y="${S.y(S.lo)}" font-size="11.5" fill="var(--text-secondary)">${fmt(S.lo + (S.hi - S.lo) * .04)}</text>
+    <path d="${pathOf(hd.close, X, S.y)}" fill="none" stroke="var(--series-1)" stroke-width="2"/>
+    <line x1="${X(p1)}" y1="${S.y(hd.low[p1])}" x2="${X(p2)}" y2="${S.y(hd.low[p2])}" stroke="var(--good)" stroke-width="2"/>
+    ${[p1, p2].map(i => `<circle cx="${X(i)}" cy="${S.y(hd.low[i])}" r="4.5" fill="var(--good)" stroke="var(--surface-1)" stroke-width="2"/>`).join("")}
+    ${[30, 70].map(v => `<line x1="${L}" x2="${L + w}" y1="${RY(v)}" y2="${RY(v)}" stroke="var(--grid)"/><text x="${L + w + 6}" y="${RY(v) + 4}" font-size="11.5" fill="var(--text-secondary)">${v}</text>`).join("")}
+    <path d="${pathOf(hd.rsi, X, RY)}" fill="none" stroke="var(--series-7)" stroke-width="2"/>
+    <line x1="${X(p1)}" y1="${RY(hd.rsi[p1])}" x2="${X(p2)}" y2="${RY(hd.rsi[p2])}" stroke="var(--good)" stroke-width="2"/>
+    ${[p1, p2].map(i => `<circle cx="${X(i)}" cy="${RY(hd.rsi[i])}" r="4.5" fill="var(--good)" stroke="var(--surface-1)" stroke-width="2"/>`).join("")}
+    <line class="xh" y1="${pT}" y2="${rT + rH}" stroke="var(--text-secondary)" stroke-width="1" visibility="hidden"/>
+    <rect x="${L}" y="${pT}" width="${w}" height="${rT + rH - pT}" fill="transparent" class="hit"/></svg>`;
+  return {html: `<div class="chartbox">${svg}<div class="tip"></div></div>
+    <div class="legend"><span><i style="background:var(--series-1)"></i>ราคาปิด 60 นาที</span><span><i style="background:var(--series-7)"></i>RSI(14) 60 นาที</span><span><i style="background:var(--good)"></i>divergence</span></div>`,
+    hover: {n, X, L, w, rows: i => [hd.times[i], ["ปิด", fmt(hd.close[i])], ["Low", fmt(hd.low[i])], ["RSI", fmt(hd.rsi[i], 1)]]}};
+}
+/* ราคา + MACD (รายวัน) */
+function macdChart(c, kind) {
+  const W = 520, H = 250, L = 4, R = 46, w = W - L - R, n = c.close.length;
+  const pT = 10, pH = 120, mT = 150, mH = 80;
+  const X = i => L + i / (n - 1) * w;
+  const S = scaler(c.close, pT, pH);
+  const mv = [...c.line, ...c.signal, ...c.hist].filter(v => v != null);
+  const mAbs = Math.max(...mv.map(Math.abs)) * 1.08 || 1;
+  const MY = v => mT + mH / 2 - v / mAbs * (mH / 2);
+  const bw = Math.max(1, w / n - 1.2);
+  const bars = c.hist.map((v, i) => v == null ? "" :
+    `<rect x="${(X(i) - bw / 2).toFixed(1)}" y="${Math.min(MY(v), MY(0)).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(.5, Math.abs(MY(v) - MY(0))).toFixed(1)}" fill="${v >= 0 ? "var(--good)" : "var(--critical)"}" opacity=".45"/>`).join("");
+  const months = []; c.dates.forEach((d, i) => { if (i && d.slice(5, 7) !== c.dates[i - 1].slice(5, 7)) months.push(i); });
+  let mk = "";
+  if (c.mark != null) {
+    const v = kind === "macd_zero" ? c.line[c.mark] : c.hist[c.mark];
+    mk = `<line x1="${X(c.mark)}" x2="${X(c.mark)}" y1="${pT}" y2="${mT + mH}" stroke="var(--text-secondary)" stroke-dasharray="2 3"/>
+      <circle cx="${X(c.mark)}" cy="${MY(kind === "macd_zero" ? c.line[c.mark] : c.line[c.mark])}" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/>`;
+  }
+  const svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="กราฟราคาและ MACD รายวัน">
+    ${[S.lo + (S.hi - S.lo) * .1, S.hi - (S.hi - S.lo) * .1].map(t => `<line x1="${L}" x2="${L + w}" y1="${S.y(t)}" y2="${S.y(t)}" stroke="var(--grid)"/><text x="${L + w + 6}" y="${S.y(t) + 4}" font-size="11.5" fill="var(--text-secondary)">${fmt(t, t < 10 ? 2 : 1)}</text>`).join("")}
+    ${months.map(i => `<text x="${X(i)}" y="${mT - 6}" font-size="11.5" fill="var(--text-secondary)" text-anchor="middle">${thMonth(c.dates[i])}</text>`).join("")}
+    <path d="${pathOf(c.close, X, S.y)}" fill="none" stroke="var(--series-1)" stroke-width="2"/>
+    ${bars}
+    <line x1="${L}" x2="${L + w}" y1="${MY(0)}" y2="${MY(0)}" stroke="var(--text-secondary)" stroke-width="1"/>
+    <text x="${L + w + 6}" y="${MY(0) + 4}" font-size="11.5" fill="var(--text-secondary)">0</text>
+    <path d="${pathOf(c.signal, X, MY)}" fill="none" stroke="var(--series-2)" stroke-width="2" stroke-dasharray="5 3"/>
+    <path d="${pathOf(c.line, X, MY)}" fill="none" stroke="var(--series-7)" stroke-width="2"/>${mk}
+    <line class="xh" y1="${pT}" y2="${mT + mH}" stroke="var(--text-secondary)" stroke-width="1" visibility="hidden"/>
+    <rect x="${L}" y="${pT}" width="${w}" height="${mT + mH - pT}" fill="transparent" class="hit"/></svg>`;
+  return {html: `<div class="chartbox">${svg}<div class="tip"></div></div>
+    <div class="legend"><span><i style="background:var(--series-1)"></i>ราคาปิด</span><span><i style="background:var(--series-7)"></i>MACD</span><span><i style="background:var(--series-2)"></i>Signal</span><span><i style="background:var(--good);height:8px;opacity:.5"></i>Histogram</span></div>`,
+    hover: {n, X, L, w, rows: i => [thDate(c.dates[i]), ["ราคาปิด", fmt(c.close[i])], ["MACD", fmt(c.line[i], 3)], ["Signal", fmt(c.signal[i], 3)], ["Histogram", fmt(c.hist[i], 3)]]}};
+}
+function bindHover(box, hv) {
+  const svg = box.querySelector("svg"), tip = box.querySelector(".tip"), xh = svg.querySelector(".xh"), hit = svg.querySelector(".hit");
+  hit.addEventListener("mousemove", e => {
+    const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, sx = vb.width / r.width;
+    const x = (e.clientX - r.left) * sx;
+    const i = Math.max(0, Math.min(hv.n - 1, Math.round((x - hv.L) / hv.w * (hv.n - 1))));
+    const px = hv.X(i);
+    xh.setAttribute("x1", px); xh.setAttribute("x2", px); xh.setAttribute("visibility", "visible");
+    const [title, ...rows] = hv.rows(i);
+    tip.innerHTML = `<b>${esc(title)}</b>` + rows.map(([k, v]) => `<div>${k} <b>${v}</b></div>`).join("");
+    tip.style.display = "block";
+    const left = px / sx;
+    tip.style.left = (left > r.width * .6 ? left - tip.offsetWidth - 10 : left + 10) + "px";
+    tip.style.top = "8px";
+  });
+  hit.addEventListener("mouseleave", () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); });
+}
+const TH_M = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const thMonth = d => TH_M[+d.slice(5, 7) - 1];
+const thDate = d => `${+d.slice(8, 10)} ${thMonth(d)} ${(+d.slice(0, 4) + 543) % 100}`;
+
+/* ---------------- render ---------------- */
+function checksHtml(cs) {
+  return `<ul class="ck">${cs.map(c => `<li class="${c.ok ? "ok" : "no"}"><span class="ic">${c.ok ? "✓" : "✗"}</span>${esc(c.name)} <span class="val">· ${esc(c.value)}</span></li>`).join("")}</ul>`;
+}
+function card(inner, charts, sym) {
+  const el = document.createElement("article"); el.className = "card"; el.innerHTML = inner;
+  if (sym) el.dataset.sym = sym;
+  el.querySelectorAll(".chartbox").forEach((b, k) => bindHover(b, charts[k].hover));
+  return el;
+}
+function tagFor(x, mSyms) {
+  let t = x.set100 ? `<span class="tag set">SET100</span>` : "";
+  if (mSyms) t += mSyms.has(x.symbol) ? `<span class="tag">พบตั้งแต่ภาคเช้า</span>` : `<span class="tag new">ใหม่ในรอบนี้</span>`;
+  return t;
+}
+function card1(x, mSyms) {
+  const i = x.info, ch = priceChart(x.chart, i.ma_label);
+  return card(`<header><h3>${x.symbol}</h3><span class="mut">ปิด ${fmt(i.close)} · เบรควันที่ ${i.days_since_break} (${thDate(i.break_date)}) · ${fmt(x.turnover_mb, 0)} ลบ./วัน</span>${tagFor(x, mSyms)}</header>
+    ${ch.html}${checksHtml(x.checks)}
+    <div class="extra">${i.ma_label} ${fmt(i.ma)} · เหนือเส้น ${sgn(i.pct_above_ma)}% · ความชันเส้น 20 วัน ${sgn(i.ma_slope_20d_pct, 2)}% · Volume วันเบรค ${fmt(i.break_vol_x20d, 1)} เท่า · อยู่ใต้เส้น ${i.below_days_before_20}/20 วันก่อนเบรค</div>`, [ch], x.symbol);
+}
+function card2(x, mSyms, c) {
+  const i = x.info, d = priceChart(x.chart, `SMA${c.sma_fast}`), charts = [d];
+  let hh = ""; if (x.hourly) { const hc = hourlyChart(x.hourly); charts.push(hc); hh = hc.html; }
+  return card(`<header><h3>${x.symbol}</h3><span class="mut">ปิด ${fmt(i.close)} (${sgn(i.chg_1d_pct)}%) · 20 วัน ${sgn(i.chg_20d_pct)}% · ${fmt(x.turnover_mb, 0)} ลบ./วัน</span>${tagFor(x, mSyms)}</header>
+    ${d.html}${hh}${checksHtml(x.checks)}`, charts, x.symbol);
+}
+function card4(x, mSyms) {
+  const i = x.info, ch = rangeChart(x.chart);
+  return card(`<header><h3>${x.symbol}</h3><span class="mut">ปิด ${fmt(i.close)} (${sgn(i.chg_1d_pct)}%) · เหนือกรอบบน ${sgn(i.pct_above_box)}% · ${fmt(x.turnover_mb, 0)} ลบ./วัน</span>${tagFor(x, mSyms)}</header>
+    ${ch.html}${checksHtml(x.checks)}
+    <div class="extra">กรอบ 10 วัน ${fmt(i.box_low)}–${fmt(i.box_high)} (กว้าง ${fmt(i.box_width_pct, 1)}%) · High สูงสุดเมื่อ ${thDate(i.high_date)} · ${i.pct_vs_ema200 >= 0 ? "เหนือ" : "ใต้"} EMA200 ${sgn(i.pct_vs_ema200)}% · Volume วันนี้ ${fmt(i.vol_x20d, 1)} เท่าของค่าเฉลี่ย 20 วัน · MACD ${fmt(i.macd, 3)}</div>`, [ch], x.symbol);
+}
+/* แยกกล่อง: SET100 และ ทั้งตลาด SET + mai */
+const DAY_TH = (d, verb) => d === 1 ? `${verb}วันแรก (วันนี้)` : `${verb}วันที่ ${d}`;
+function fillCards(cards, list, make) {
+  if (!list.length) cards.innerHTML = `<div class="empty">ไม่พบหุ้นที่ผ่านเงื่อนไขในรอบนี้</div>`;
+  list.forEach(x => cards.append(make(x)));
+}
+function renderGroups(box, items, make, wholeMarket, maxDays, dayOf = x => x.info.days_since_break, verb = "เบรค") {
+  box.innerHTML = "";
+  const groups = [["SET100", items.filter(x => x.set100)]];
+  if (wholeMarket) groups.push(["ทั้งตลาด SET + mai", items]);
+  for (const [name, list] of groups) {
+    const g = document.createElement("div"); g.className = "group";
+    g.innerHTML = `<h4>${name} <small>${list.length} ตัว</small></h4>`;
+    if (maxDays && list.length) {
+      // ระบบ 1: แบ่งกลุ่มย่อยตามวันที่เบรค
+      const days = Array.from({length: maxDays}, (_, k) => k + 1);
+      const chips = document.createElement("div"); chips.className = "chips";
+      chips.innerHTML = days.map(d => { const n = list.filter(x => dayOf(x) === d).length;
+        return `<span class="chip${n ? "" : " zero"}">${d === 1 ? "วันแรก" : "วันที่ " + d} <b>${n}</b></span>`; }).join("");
+      g.append(chips);
+      for (const d of days) {
+        const sub = list.filter(x => dayOf(x) === d); if (!sub.length) continue;
+        const h = document.createElement("h5"); h.textContent = `${DAY_TH(d, verb)} · ${sub.length} ตัว`; g.append(h);
+        const cards = document.createElement("div"); cards.className = "cards"; fillCards(cards, sub, make); g.append(cards);
+      }
+    } else {
+      const cards = document.createElement("div"); cards.className = "cards"; fillCards(cards, list, make); g.append(cards);
+    }
+    box.append(g);
+  }
+}
+function cardM(x, mSyms, kind) {
+  const i = x.info, ch = macdChart(x.chart, kind);
+  const ema = i.pct_vs_ema200 == null ? "" : ` · ${i.pct_vs_ema200 >= 0 ? "เหนือ" : "ใต้"} EMA200 ${sgn(i.pct_vs_ema200)}%`;
+  return card(`<header><h3>${x.symbol}</h3><span class="mut">ปิด ${fmt(i.close)} · ตัดวันที่ ${i.days_since_cross} (${thDate(i.cross_date)}) · ${fmt(x.turnover_mb, 0)} ลบ./วัน</span>${tagFor(x, mSyms)}</header>
+    ${ch.html}
+    <div class="extra">MACD ${fmt(i.macd, 3)} · Signal ${fmt(i.macd_signal, 3)} · Histogram ${fmt(i.hist, 3)} · RSI ${fmt(i.rsi, 1)}${ema} · ราคาเปลี่ยนตั้งแต่ตัด ${sgn(i.chg_since_cross_pct)}%</div>`, [ch], x.symbol);
+}
+function renderMacd(snap, mSyms, kind, no) {
+  const m = snap.config.macd || {max_days: 5}, list = snap[kind] || [];
+  $(`#rule${no}`).textContent = (kind === "macd_zero"
+    ? `เส้น MACD(12,26,9) รายวันตัดเส้น 0 ขึ้นภายใน ${m.max_days} วัน (วันที่ตัด = วันแรก) และยังอยู่เหนือ 0 ถึงวันที่สแกน · RSI(14) > ${m.rsi_min ?? 55}`
+    : `Histogram (MACD − Signal) รายวันเพิ่งเป็นบวก คือเส้น MACD ตัด Signal ขึ้นภายใน ${m.max_days} วัน และยังอยู่เหนือ Signal ถึงวันที่สแกน (เส้น MACD อาจยังติดลบ) · RSI(14) > ${m.rsi_min ?? 55}`)
+    + " · เรียงจากตัดล่าสุดก่อน";
+  $(`#c${no}`).textContent = snap[kind] ? countLabel(list, snap) : "ไม่มีข้อมูลในรอบนี้";
+  renderGroups($(`#sys${no}`), list, x => cardM(x, mSyms, kind), snap.universe === "ALL", m.max_days, x => x.info.days_since_cross, "ตัด");
+}
+function renderSys1(snap, mSyms) {
+  const b = snap.config.breakout, lbl = `${b.ma_type.toUpperCase()}${b.ma_len}`;
+  $("#rule1").textContent = `ราคาปิดเบรค ${lbl} รายวันวันนี้ หรือเบรคมาไม่เกิน ${b.max_days} วันและยังปิดเหนือเส้น · RSI(14) > ${b.rsi_min} · MACD เป็นบวก · เรียงจากเบรคล่าสุดก่อน`;
+  $("#c1").textContent = countLabel(snap.breakout, snap);
+  renderGroups($("#sys1"), snap.breakout, x => card1(x, mSyms), snap.universe === "ALL", b.max_days);
+}
+function renderSys4(snap, mSyms) {
+  const c = snap.config.range_break || {lookback: 10, ma_len: 200, rsi_min: 60}, list = snap.range_break;
+  $("#rule4").textContent = `ราคาปิดวันนี้สูงกว่า High สูงสุดของ ${c.lookback} วันทำการก่อนหน้า (กรอบราคา 2 สัปดาห์) · ราคาปิดเหนือ EMA${c.ma_len} รายวัน · RSI(14) > ${c.rsi_min} · เรียงจากเบรคแรงสุดก่อน`;
+  if (!list) { $("#c4").textContent = "ไม่มีข้อมูลในรอบนี้"; $("#sys4").innerHTML = `<div class="empty">รอบนี้สแกนก่อนเพิ่มระบบ 4</div>`; return; }
+  $("#c4").textContent = countLabel(list, snap);
+  renderGroups($("#sys4"), list, x => card4(x, mSyms), snap.universe === "ALL");
+}
+function renderSys5(snap, mSyms) {
+  const c = snap.config.reversal;
+  $("#rule5").textContent = `ขาลง (ปิด < SMA${c.trend_sma} ที่ลาดลง) · หยุดลง (ไม่ทำ Low ใหม่ หรือปิดบวก) · ห่าง SMA${c.sma_fast} ≤ ${c.max_dist}% · RSI(14) รายวัน < ${c.rsi_max} · Bullish divergence RSI 60 นาทีในวันที่สแกน`;
+  $("#c5").textContent = countLabel(snap.reversal, snap);
+  renderGroups($("#sys5"), snap.reversal, x => card2(x, mSyms, c), snap.universe === "ALL");
+}
+const countLabel = (list, snap) => snap.universe === "ALL"
+  ? `SET100 ${list.filter(x => x.set100).length} · ทั้งตลาด ${list.length} ตัว` : `${list.length} ตัว`;
+const NEAR = [["breakout", "s1", "ระบบ 1", "ใกล้เบรค = ยังอยู่ใต้ EMA200 แต่ห่างไม่เกิน 2%"],
+  ["macd_zero", "s2", "ระบบ 2", "ใกล้ตัด = เส้น MACD ยังติดลบ แต่ถ้าแรงส่งเท่าวันนี้จะตัด 0 ขึ้นในวันทำการถัดไป"],
+  ["macd_signal", "s3", "ระบบ 3", "ใกล้ตัด = Histogram ยังติดลบ แต่ถ้าแรงส่งเท่าวันนี้จะเป็นบวกในวันทำการถัดไป"],
+  ["range_break", "s4", "ระบบ 4", "ใกล้เบรค = ราคาปิดต่ำกว่ากรอบบน 10 วันไม่เกิน 2% (หรือเท่ากรอบพอดี)"],
+  ["reversal", "s5", "ระบบ 5", "ต้องผ่านเงื่อนไขรายวันครบและตรวจ divergence 60 นาทีแล้ว"]];
+const nearOf = (snap, k) => (snap.near && snap.near[k]) || null;
+const nearTotal = snap => NEAR.reduce((a, [k]) => a + (nearOf(snap, k) || []).length, 0);
+function renderNear(snap) {
+  $("#nearTabs").innerHTML = NEAR.map(([k, cls, t]) => { const l = nearOf(snap, k);
+    return `<button data-k="${k}" class="${cls}${k === nearKey ? " on" : ""}" style="${k === nearKey ? "" : "color:var(--c)"}">${t} <b>${l ? l.length : "–"}</b></button>`; }).join("");
+  $("#nearTabs").querySelectorAll("button").forEach(b => b.onclick = () => { nearKey = b.dataset.k; renderNear(current); });
+  $("#nearRule").textContent = `ขาดอีก 1 เงื่อนไข และค่าที่ขาดอยู่ใกล้เกณฑ์ · ${NEAR.find(n => n[0] === nearKey)[3]} · ถ้าขาดแค่ RSI ต้องห่างเกณฑ์ไม่เกิน 5 จุด`;
+  let rows = nearOf(snap, nearKey);
+  if (!rows) { $("#near").innerHTML = `<div class="empty">รอบนี้สแกนก่อนเพิ่มรายการเกือบผ่านของระบบนี้</div>`; return; }
+  if (nearScope === "set100") rows = rows.filter(r => r.set100);
+  if (!rows.length) { $("#near").innerHTML = `<div class="empty">ไม่มีหุ้นที่ขาดเพียง 1 เงื่อนไข</div>`; return; }
+  $("#near").innerHTML = `<table><thead><tr><th>หุ้น</th><th class="r">ราคาปิด</th><th class="r">RSI</th><th>เงื่อนไขที่ยังไม่ผ่าน</th><th>ค่าปัจจุบัน</th><th class="r">มูลค่า ลบ./วัน</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td><b>${r.symbol}</b>${r.set100 ? ` <span class="tag set">SET100</span>` : ""}</td><td class="r">${fmt(r.close)}</td><td class="r">${fmt(r.rsi, 1)}</td><td>${esc(r.failed)}</td><td class="mut">${esc(r.value)}</td><td class="r">${fmt(r.turnover_mb, 0)}</td></tr>`).join("")}
+  </tbody></table>`;
+}
+const daySub = (list, snap) => !list ? "ไม่มีข้อมูลในรอบนี้" :
+  Array.from({length: (snap.config.macd || {max_days: 5}).max_days}, (_, k) => `${k ? "วันที่ " + (k + 1) : "วันแรก"} ${list.filter(x => x.info.days_since_cross === k + 1).length}`).join(" · ")
+  + `<br>SET100 ${list.filter(x => x.set100).length} ตัว`;
+const tileSub = list => list.length ? `SET100 ${list.filter(x => x.set100).length} ตัว · ${list.map(x => x.symbol).slice(0, 8).join(" · ")}${list.length > 8 ? " …" : ""}` : "ไม่พบ";
+/* ---------------- ตารางสรุป: 1 หุ้น 1 แถว ---------------- */
+let sumScope = "all", sumSort = {key: "n", asc: false};
+const SYS = [["breakout", "s1", "1", x => x.info.days_since_break], ["macd_zero", "s2", "2", x => x.info.days_since_cross],
+             ["macd_signal", "s3", "3", x => x.info.days_since_cross], ["range_break", "s4", "4", () => 1],
+             ["reversal", "s5", "5", () => null]];
+function summaryRows(snap) {
+  const rows = new Map();
+  for (const [key, cls, no, dayOf] of SYS) for (const x of (snap[key] || [])) {
+    const i = x.info, c = x.chart.close;
+    const r = rows.get(x.symbol) || {symbol: x.symbol, set100: x.set100, sys: [], close: i.close, turnover: x.turnover_mb,
+      chg: c.length > 1 && c[c.length - 2] ? (c[c.length - 1] / c[c.length - 2] - 1) * 100 : null};
+    r.sys.push({cls, no, day: dayOf(x), key});
+    r.rsi ??= i.rsi;
+    r.macd ??= i.macd;
+    r.ema ??= i.pct_above_ma ?? i.pct_vs_ema200 ?? null;
+    if (key === "breakout") r.breakDay = i.days_since_break;
+    rows.set(x.symbol, r);
+  }
+  return [...rows.values()].map(r => ({...r, n: r.sys.length, first: Math.min(...r.sys.map(s => s.day ?? 9))}));
+}
+const SUM_COLS = [
+  ["symbol", "หุ้น", false], ["sys", "ระบบที่ผ่าน (วันที่)", false], ["n", "จำนวนระบบ", true], ["close", "ราคา", true],
+  ["chg", "เปลี่ยน %", true], ["rsi", "RSI", true], ["macd", "MACD", true], ["ema", "เทียบ EMA200 %", true], ["turnover", "มูลค่า ลบ./วัน", true],
+];
+function renderSummary(snap) {
+  let rows = summaryRows(snap);
+  if (sumScope === "set100") rows = rows.filter(r => r.set100);
+  const {key, asc} = sumSort;
+  rows.sort((a, b) => {
+    let p = key === "sys" ? a.first : a[key], q = key === "sys" ? b.first : b[key];
+    if (key === "symbol") return asc ? p.localeCompare(q) : q.localeCompare(p);
+    p ??= -Infinity; q ??= -Infinity;
+    return (asc ? p - q : q - p) || (b.n - a.n) || a.symbol.localeCompare(b.symbol);
+  });
+  $("#sumCount").textContent = `${rows.length} ตัว`;
+  const head = `<thead><tr>${SUM_COLS.map(([k, t, num]) => `<th data-k="${k}" class="${num ? "r " : ""}${k === key ? "sorted" + (asc ? " asc" : "") : ""}">${t}</th>`).join("")}</tr></thead>`;
+  const body = rows.length ? rows.map(r => `<tr>
+    <td><a href="#" class="sym" data-sym="${r.symbol}" data-sec="${r.sys[0].cls}">${r.symbol}</a>${r.set100 ? ` <span class="tag set">SET100</span>` : ""}</td>
+    <td>${r.sys.map(s => `<span class="sb ${s.cls}${s.day === 1 ? " d1" : ""}" title="${s.day === 1 ? "เกิดสัญญาณวันนี้" : ""}">ระบบ ${s.no}${s.day ? (s.day === 1 ? " · วันแรก" : ` · วันที่ ${s.day}`) : ""}</span>`).join("")}</td>
+    <td class="r"><b>${r.n}</b></td>
+    <td class="r">${fmt(r.close)}</td>
+    <td class="r ${r.chg > 0 ? "pos" : r.chg < 0 ? "neg" : ""}">${sgn(r.chg, 2)}</td>
+    <td class="r">${fmt(r.rsi, 1)}</td>
+    <td class="r ${r.macd > 0 ? "pos" : r.macd < 0 ? "neg" : ""}">${r.macd == null ? "–" : fmt(r.macd, 3)}</td>
+    <td class="r ${r.ema > 0 ? "pos" : r.ema < 0 ? "neg" : ""}">${sgn(r.ema)}</td>
+    <td class="r">${fmt(r.turnover, 0)}</td></tr>`).join("")
+    : `<tr><td colspan="${SUM_COLS.length}" class="mut" style="text-align:center;padding:18px">ไม่พบหุ้นที่ผ่านเงื่อนไขในรอบนี้</td></tr>`;
+  $("#sumTable").innerHTML = head + `<tbody>${body}</tbody>`;
+  $("#sumTable").querySelectorAll("th").forEach(th => th.onclick = () => {
+    const k = th.dataset.k; sumSort = {key: k, asc: sumSort.key === k ? !sumSort.asc : (k === "symbol" || k === "sys")};
+    renderSummary(current);
+  });
+  $("#sumTable").querySelectorAll("a.sym").forEach(a => a.onclick = e => {
+    e.preventDefault();
+    const el = document.querySelector(`.sys.${a.dataset.sec} [data-sym="${a.dataset.sym}"]`) || document.querySelector(`[data-sym="${a.dataset.sym}"].card`);
+    if (!el) return;
+    el.scrollIntoView({behavior: "smooth", block: "start"});
+    el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+  });
+}
+function tile(k, v, s, cls = "", href = "") {
+  return `<a class="tile ${cls}" ${href ? `href="${href}"` : ""}><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></a>`;
+}
+
+async function getSnap(id) { const r = await fetch(`/api/snapshot?id=${encodeURIComponent(id)}`); return r.ok ? r.json() : null; }
+
+async function show(id) {
+  const snap = await getSnap(id); if (!snap) return;
+  if (snap.universe === "SET100") [...snap.breakout, ...snap.reversal, ...(snap.range_break || []), ...(snap.macd_zero || []), ...(snap.macd_signal || []), ...Object.values(snap.near).flat()].forEach(x => x.set100 = true);
+  current = snap;
+  $("#dateSel").value = snap.date;
+  document.querySelectorAll("#sessSeg button").forEach(b => {
+    b.classList.toggle("on", b.dataset.s === snap.session);
+    b.disabled = !snaps.some(s => s.date === snap.date && s.session === b.dataset.s);
+  });
+  $("#snapMeta").textContent = `สแกนเมื่อ ${snap.scanned_at.slice(11)} น. (${snap.phase_at_scan}) · ${snap.n_symbols} หุ้น ${snap.universe === "ALL" ? "ทั้งตลาด SET + mai" : snap.universe} · ใช้เวลา ${snap.elapsed_s} วิ`;
+  let banner = "";
+  if (snap.no_trading) banner = `ไม่มีการซื้อขายในวันที่ ${thDate(snap.date)} ผลนี้ใช้ข้อมูลวันทำการล่าสุด (${thDate(snap.scan_date)})`;
+  else if (["ก่อนเปิดตลาด", "ภาคเช้า", "ภาคบ่าย"].includes(snap.phase_at_scan) && snap.session === "manual")
+    banner = `สแกนระหว่างตลาดเปิด (${snap.phase_at_scan}) แท่งรายวันยังไม่สมบูรณ์ ผลอาจเปลี่ยนได้`;
+  $("#banner").innerHTML = banner ? `<div class="banner">${banner}</div>` : "";
+
+  // เทียบกับรอบปิดภาคเช้าของวันเดียวกัน
+  let mSyms = null;
+  if (snap.session !== "morning" && snaps.some(s => s.id === `${snap.date}_morning`)) {
+    const m = morningCache[snap.date] || (morningCache[snap.date] = await getSnap(`${snap.date}_morning`));
+    if (m) mSyms = {b: new Set(m.breakout.map(x => x.symbol)), r: new Set(m.reversal.map(x => x.symbol)),
+                    z: new Set((m.macd_zero || []).map(x => x.symbol)), k: new Set((m.range_break || []).map(x => x.symbol)), s: new Set((m.macd_signal || []).map(x => x.symbol))};
+  }
+  $("#tiles").innerHTML =
+    tile("ระบบ 1 · เบรค EMA200", snap.breakout.length,
+      Array.from({length: snap.config.breakout.max_days}, (_, k) => `${k ? "วันที่ " + (k + 1) : "วันแรก"} ${snap.breakout.filter(x => x.info.days_since_break === k + 1).length}`).join(" · ")
+      + `<br>SET100 ${snap.breakout.filter(x => x.set100).length} ตัว`, "s1", "#sec1") +
+    tile("ระบบ 2 · MACD ตัด 0 ขึ้น", (snap.macd_zero || []).length, daySub(snap.macd_zero, snap), "s2", "#sec2") +
+    tile("ระบบ 3 · MACD เพิ่งเป็นบวก", (snap.macd_signal || []).length, daySub(snap.macd_signal, snap), "s3", "#sec3") +
+    tile("ระบบ 4 · เบรคกรอบบน 2 สัปดาห์", snap.range_break ? snap.range_break.length : "–", snap.range_break ? tileSub(snap.range_break) : "ไม่มีข้อมูลในรอบนี้", "s4", "#sec4") +
+    tile("ระบบ 5 · อาจกลับตัว", snap.reversal.length, tileSub(snap.reversal), "s5", "#sec5") +
+    tile("เกือบผ่าน (ขาด 1 ข้อ)", nearTotal(snap), NEAR.map(([k, , t]) => `${t}: ${(nearOf(snap, k) || []).length}`).join(" · "), "sn", "#secN") +
+    tile("ข้อมูลของวันที่", thDate(snap.scan_date), `${snap.session_th} · สภาพคล่อง ≥ ${snap.config.min_turnover} ลบ./วัน`);
+  const cnt = l => (l || []).length;
+  $("#jump").innerHTML = [["#sec1", "s1", "ระบบ 1", cnt(snap.breakout)], ["#sec2", "s2", "ระบบ 2", cnt(snap.macd_zero)],
+    ["#sec3", "s3", "ระบบ 3", cnt(snap.macd_signal)], ["#sec4", "s4", "ระบบ 4", cnt(snap.range_break)],
+    ["#sec5", "s5", "ระบบ 5", cnt(snap.reversal)],
+    ["#secN", "sn", "เกือบผ่าน", nearTotal(snap)]]
+    .map(([h, c, t, n]) => `<a href="${h}" class="${c}" style="color:var(--c)">${t}<b>${n}</b></a>`).join("");
+  renderSummary(snap);
+  renderSys1(snap, mSyms && mSyms.b);
+  renderMacd(snap, mSyms && mSyms.z, "macd_zero", 2);
+  renderMacd(snap, mSyms && mSyms.s, "macd_signal", 3);
+  renderSys4(snap, mSyms && mSyms.k);
+  renderSys5(snap, mSyms && mSyms.r);
+  renderNear(snap);
+}
+
+async function loadList(selectId) {
+  snaps = await (await fetch("/api/snapshots")).json();
+  const dates = [...new Set(snaps.map(s => s.date))];
+  $("#dateSel").innerHTML = dates.map(d => `<option value="${d}">${thDate(d)}</option>`).join("");
+  if (selectId) await show(selectId);
+  else if (snaps.length) await show(snaps[0].id);
+}
+
+async function poll() {
+  const st = await (await fetch("/api/status")).json();
+  $("#clock").textContent = st.now.slice(11, 16) + " น.";
+  $("#phase").textContent = st.phase;
+  $("#phaseDot").classList.toggle("live", ["ภาคเช้า", "ภาคบ่าย"].includes(st.phase));
+  $("#next").textContent = st.running ? "กำลังสแกน…" :
+    st.next ? `สแกนอัตโนมัติถัดไป: ${st.next.name} ${st.next.at.slice(5) === st.now.slice(5, 10) ? "" : thDate(st.next.at.slice(0, 10))} ${st.next.at.slice(11)} น.` : "";
+  const btn = $("#scanBtn"); btn.disabled = st.running; btn.textContent = st.running ? "กำลังสแกน… (~1 นาที)" : "สแกนตอนนี้";
+  if (st.error) $("#banner").innerHTML = `<div class="banner">สแกนไม่สำเร็จ: ${esc(st.error)}</div>`;
+  if (st.latest && st.latest !== latestSeen) {
+    // มีผลใหม่: ถ้าเพิ่งเปิดหน้า หรือกำลังดูรอบล่าสุดอยู่ ให้สลับไปผลใหม่ ไม่งั้นคงหน้าที่ดูอยู่
+    const follow = latestSeen === null || !current || current.id === latestSeen || current.id === st.latest;
+    latestSeen = st.latest; morningCache = {};
+    await loadList(follow ? st.latest : current.id);
+  }
+}
+
+$("#scanBtn").onclick = async () => { await fetch("/api/scan", {method: "POST"}); poll(); };
+$("#dateSel").onchange = e => {
+  const d = e.target.value, order = ["close", "morning", "manual"];
+  const s = order.map(k => snaps.find(x => x.date === d && x.session === k)).find(Boolean);
+  if (s) show(s.id);
+};
+document.querySelectorAll("#sessSeg button").forEach(b => b.onclick = () => show(`${$("#dateSel").value}_${b.dataset.s}`));
+document.querySelectorAll("#nearScope button").forEach(b => b.onclick = () => {
+  nearScope = b.dataset.v; document.querySelectorAll("#nearScope button").forEach(x => x.classList.toggle("on", x === b));
+  if (current) renderNear(current);
+});
+document.querySelectorAll("#sumScope button").forEach(b => b.onclick = () => {
+  sumScope = b.dataset.v; document.querySelectorAll("#sumScope button").forEach(x => x.classList.toggle("on", x === b));
+  if (current) renderSummary(current);
+});
+poll(); setInterval(poll, 20000);
+</script>
+</body>
+</html>

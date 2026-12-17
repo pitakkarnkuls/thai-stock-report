@@ -1,0 +1,90 @@
+# สแกนหุ้นไทย 5 ระบบหลังปิดตลาด แล้วอัปเดตหน้ารายงานบน GitHub Pages
+# เวลาใน cron เป็น UTC: 10:30 UTC = 17:30 น. เวลาไทย, 12:30 UTC = 19:30 น. (รอบสำรอง ถ้า Yahoo ยังไม่มีราคาวันนี้)
+# กดรันเองได้ที่แท็บ Actions > Daily stock report > Run workflow
+
+name: Daily stock report
+
+on:
+  schedule:
+    - cron: "30 10 * * 1-5"
+    - cron: "30 12 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # บันทึกผลสแกน (snapshots/) กลับเข้า repo
+  pages: write
+  id-token: write
+
+concurrency:
+  group: daily-report
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install packages
+        run: pip install -r requirements.txt
+
+      - name: Scan and build report
+        env:
+          TZ: Asia/Bangkok
+        run: |
+          # Yahoo อาจจำกัดการดึงข้อมูลจากเครื่องคลาวด์: ลองได้ 3 ครั้ง เว้น 5 นาที
+          for i in 1 2 3; do
+            if python daily_report.py | tee report.log; then break; fi
+            if [ "$i" = 3 ]; then
+              echo "::warning::สแกนไม่สำเร็จ 3 ครั้ง ใช้ผลเดิมสร้างรายงาน"
+              python daily_report.py --no-scan | tee report.log
+            else
+              sleep 300
+            fi
+          done
+          tail -1 report.log > summary.json || true
+
+      - name: Save scan results to repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add snapshots
+          git diff --cached --quiet || git commit -m "scan $(TZ=Asia/Bangkok date +%Y-%m-%d)"
+          git push
+
+      - name: Summary
+        run: |
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          try:
+              s = json.load(open("summary.json"))
+          except Exception:
+              print("ไม่มีสรุป"); raise SystemExit
+          names = {"breakout": "ระบบ 1 เบรค EMA200", "macd_zero": "ระบบ 2 MACD ตัด 0 ขึ้น",
+                   "macd_signal": "ระบบ 3 MACD เพิ่งเป็นบวก", "range_break": "ระบบ 4 เบรคกรอบบน 2 สัปดาห์",
+                   "reversal": "ระบบ 5 อาจกลับตัว"}
+          print(f"### ผลสแกนข้อมูลวันที่ {s.get('scan_date')}")
+          if not s.get("data_is_today", True):
+              print("> Yahoo ยังไม่มีราคาของวันนี้ ผลนี้ใช้ข้อมูลวันทำการล่าสุด")
+          for k, n in names.items():
+              syms = s.get("symbols", {}).get(k, [])
+              print(f"- **{n}**: {len(syms)} ตัว {' · '.join(syms)}")
+          EOF
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

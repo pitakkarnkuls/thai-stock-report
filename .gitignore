@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+cache/*
+!cache/all_market.json
+output/
+site/
+thai_screener_code/
+thai_screener_code.zip
+*.log
+summary.json
+.DS_Store

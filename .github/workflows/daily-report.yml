@@ -9,6 +9,11 @@ on:
     - cron: "30 10 * * 1-5"
     - cron: "30 12 * * 1-5"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "สแกนใหม่แม้มีผลของวันนี้แล้ว"
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # บันทึกผลสแกน (snapshots/) กลับเข้า repo
@@ -43,7 +48,7 @@ jobs:
         run: |
           # Yahoo อาจจำกัดการดึงข้อมูลจากเครื่องคลาวด์: ลองได้ 3 ครั้ง เว้น 5 นาที
           for i in 1 2 3; do
-            if python daily_report.py | tee report.log; then break; fi
+            if python daily_report.py ${{ inputs.force && '--force' || '' }} | tee report.log; then break; fi
             if [ "$i" = 3 ]; then
               echo "::warning::สแกนไม่สำเร็จ 3 ครั้ง ใช้ผลเดิมสร้างรายงาน"
               python daily_report.py --no-scan | tee report.log

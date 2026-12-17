@@ -79,6 +79,7 @@ def build_site(keep: int = KEEP) -> dict:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-scan", action="store_true")
+    ap.add_argument("--force", action="store_true", help="สแกนใหม่แม้มีผลของวันนี้แล้ว")
     a = ap.parse_args()
     today = db.now().date()
     sid = f"{today}_close"
@@ -86,7 +87,7 @@ def main():
     status = "ok"
     if today.weekday() >= 5:
         status = "weekend"
-    elif not a.no_scan and (not f.exists() or json.loads(f.read_text())["scan_date"] != today.isoformat()
+    elif not a.no_scan and (a.force or not f.exists() or json.loads(f.read_text())["scan_date"] != today.isoformat()
                             or json.loads(f.read_text())["n_symbols"] < MIN_SYMBOLS):
         # ยังไม่มีผลรอบปิดตลาด หรือมีแต่ตอนนั้น Yahoo ยังไม่มีราคาวันนี้ -> สแกนใหม่
         db.SNAP_DIR.mkdir(exist_ok=True)
